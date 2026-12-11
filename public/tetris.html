@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Tetris</title>
+  <style>
+    :root {
+      --bg-deep: #070b14;
+      --bg-panel: #0d1424;
+      --bg-surface: #121c31;
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --neon-cyan: #22d3ee;
+      --neon-cyan-glow: rgba(34, 211, 238, 0.35);
+      --neon-amber: #fbbf24;
+      --neon-rose: #fb7185;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 18% 15%, rgba(34, 211, 238, 0.08), transparent 42%),
+        radial-gradient(circle at 82% 85%, rgba(99, 102, 241, 0.08), transparent 45%);
+      color: var(--text-primary);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .uygulama {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 16px 18px;
+      gap: 14px;
+    }
+
+    /* Üst Başlık ve Hızlı İşlemler */
+    .ust-bar {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .marka {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .marka h1 {
+      font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      text-shadow: 0 0 18px var(--neon-cyan-glow);
+    }
+
+    .marka span {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .ust-butonlar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .arac-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .arac-btn:hover {
+      border-color: var(--neon-cyan);
+      background: var(--bg-surface);
+    }
+
+    .arac-btn:active {
+      transform: scale(0.96);
+    }
+
+    .arac-btn:focus-visible {
+      outline: 2px solid var(--neon-cyan);
+      outline-offset: 2px;
+    }
+
+    .arac-btn.aktif {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.22);
+      color: var(--neon-cyan);
+    }
+
+    /* Ana Oyun Sahnesi */
+    .sahne {
+      width: 100%;
+      max-width: 820px;
+      display: grid;
+      grid-template-columns: 170px auto 170px;
+      gap: 18px;
+      align-items: start;
+      justify-content: center;
+    }
+
+    .yan-sutun {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .panel-baslik {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-baslik .kisayol {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .mini-tuval-kutu {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 11, 20, 0.8);
+      border: 1px solid rgba(34, 211, 238, 0.18);
+      border-radius: 8px;
+      padding: 6px;
+    }
+
+    .mini-tuval-kutu.kilitli {
+      opacity: 0.45;
+    }
+
+    .mini-tuval-kutu canvas {
+      display: block;
+    }
+
+    /* İstatistik Kutuları */
+    .istatistik-liste {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stat-satir {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .stat-satir:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .stat-etiket {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .stat-deger {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .stat-deger.vurgu {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+    }
+
+    .stat-deger.rekor {
+      color: var(--neon-amber);
+    }
+
+    /* Orta Oyun Tahtası */
+    .tahta-cerceve {
+      position: relative;
+      padding: 8px;
+      border-radius: 14px;
+      background: #060911;
+      border: 2px solid rgba(34, 211, 238, 0.65);
+      box-shadow:
+        0 0 28px rgba(34, 211, 238, 0.2),
+        0 18px 42px rgba(0, 0, 0, 0.65),
+        inset 0 0 18px rgba(34, 211, 238, 0.08);
+      transition: transform 0.08s ease;
+    }
+
+    .tahta-cerceve.sars {
+      transform: translateY(3px);
+    }
+
+    #oyunTuvali {
+      display: block;
+      border-radius: 7px;
+      background: #050810;
+    }
+
+    /* Durum Katmanı (Menü / Duraklatıldı / Oyun Bitti) */
+    .durum-katmani {
+      position: absolute;
+      inset: 8px;
+      border-radius: 7px;
+      background: rgba(6, 10, 20, 0.86);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 20px;
+      gap: 14px;
+      z-index: 10;
+      transition: opacity 0.18s ease;
+    }
+
+    .durum-katmani.gizli {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .katman-baslik {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+      text-shadow: 0 0 20px var(--neon-cyan-glow);
+    }
+
+    .katman-baslik.bitti {
+      color: var(--neon-rose);
+      text-shadow: 0 0 20px rgba(251, 113, 133, 0.4);
+    }
+
+    .katman-aciklama {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      max-width: 240px;
+    }
+
+    .ozet-kutu {
+      width: 100%;
+      max-width: 220px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+    }
+
+    .ozet-satir {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-secondary);
+    }
+
+    .ozet-satir strong {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      font-size: 1rem;
+    }
+
+    .ana-cta {
+      appearance: none;
+      border: 1px solid var(--neon-cyan);
+      background: var(--neon-cyan);
+      color: #04101a;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 12px 26px;
+      border-radius: 10px;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .ana-cta:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.58);
+    }
+
+    .ana-cta:active {
+      transform: scale(0.97);
+    }
+
+    .ana-cta:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 3px;
+    }
+
+    /* Klavye Yardım Kartı (Masaüstü) */
+    .klavye-rehber {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .klavye-satir {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tus {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+
+    /* Dokunmatik / Akıllı Tahta Kontrol Paneli */
+    .dokunmatik-panel {
+      width: 100%;
+      max-width: 820px;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .kontrol-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      border-radius: 11px;
+      min-height: 56px;
+      padding: 8px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      touch-action: none;
+      transition: transform 0.08s ease, border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .kontrol-btn .simge {
+      font-size: 1.2rem;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .kontrol-btn .etiket {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .kontrol-btn:hover {
+      border-color: rgba(34, 211, 238, 0.65);
+      background: var(--bg-surface);
+    }
+
+    .kontrol-btn.basili,
+    .kontrol-btn:active {
+      transform: scale(0.95);
+      border-color: var(--neon-cyan);
+      background: rgba(34, 211, 238, 0.16);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.28);
+    }
+
+    .kontrol-btn.basili .etiket,
+    .kontrol-btn:active .etiket {
+      color: var(--text-primary);
+    }
+
+    .kontrol-btn.vurgu-btn {
+      border-color: rgba(34, 211, 238, 0.55);
+      background: rgba(34, 211, 238, 0.1);
+    }
+
+    .kontrol-btn.vurgu-btn .simge,
+    .kontrol-btn.vurgu-btn .etiket {
+      color: var(--neon-cyan);
+    }
+
+    .kontrol-btn.hold-btn {
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .kontrol-btn.hold-btn .simge {
+      color: var(--neon-amber);
+    }
+
+    /* Mobil ve Dar Ekranlar */
+    @media (max-width: 760px) {
+      .uygulama {
+        padding: 10px 10px 14px;
+        gap: 10px;
+      }
+
+      .sahne {
+        grid-template-columns: 1fr auto 1fr;
+        gap: 8px;
+        align-items: start;
+      }
+
+      .panel {
+        padding: 8px 9px;
+      }
+
+      .stat-deger {
+        font-size: 1.1rem;
+      }
+
+      .klavye-panel {
+        display: none;
+      }
+
+      .dokunmatik-panel {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 7px;
+      }
+
+      .kontrol-btn {
+        min-height: 54px;
+      }
+
+      .kontrol-btn.genis-mobil {
+        grid-column: span 2;
+      }
+    }
+
+    @media (max-width: 500px) {
+      .marka span {
+        display: none;
+      }
+
+      .sahne {
+        grid-template-columns: auto;
+        justify-items: center;
+      }
+
+      .yan-sutun.sol {
+        width: 100%;
+        flex-direction: row;
+        justify-content: space-between;
+      }
+
+      .yan-sutun.sol .panel {
+        flex: 1;
+      }
+
+      .yan-sutun.sag {
+        width: 100%;
+        flex-direction: row;
+        justify-content: space-between;
+      }
+
+      .yan-sutun.sag .panel {
+        flex: 1;
+      }
+
+      .istatistik-liste {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+      }
+
+      .stat-satir {
+        border-bottom: none;
+        padding-bottom: 0;
+        min-width: 64px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="uygulama">
+    <header class="ust-bar">
+      <div class="marka">
+        <h1>NEON TETRİS</h1>
+        <span>7-Bag · Hayalet Parça · Hold</span>
+      </div>
+      <div class="ust-butonlar">
+        <button type="button" id="btnDuraklat" class="arac-btn" aria-label="Oyunu duraklat veya devam ettir">
+          Duraklat (P)
+        </button>
+        <button type="button" id="btnYeniden" class="arac-btn" aria-label="Oyunu yeniden başlat">
+          Yeniden (R)
+        </button>
+        <button type="button" id="btnSes" class="arac-btn aktif" aria-pressed="true" aria-label="Sesi aç veya kapat">
+          Ses: Açık
+        </button>
+      </div>
+    </header>
+
+    <section class="sahne" aria-label="Tetris oyun alanı">
+      <!-- Sol Sütun: Hold ve İstatistikler -->
+      <aside class="yan-sutun sol">
+        <div class="panel">
+          <div class="panel-baslik">
+            <span>HOLD</span>
+            <span class="kisayol">C</span>
+          </div>
+          <div class="mini-tuval-kutu" id="holdKutu">
+            <canvas id="holdTuvali" width="112" height="80"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-baslik"><span>DURUM</span></div>
+          <div class="istatistik-liste">
+            <div class="stat-satir">
+              <span class="stat-etiket">Skor</span>
+              <span class="stat-deger vurgu" id="skorDeger">0</span>
+            </div>
+            <div class="stat-satir">
+              <span class="stat-etiket">En Yüksek</span>
+              <span class="stat-deger rekor" id="rekorDeger">0</span>
+            </div>
+            <div class="stat-satir">
+              <span class="stat-etiket">Seviye</span>
+              <span class="stat-deger" id="seviyeDeger">1</span>
+            </div>
+            <div class="stat-satir">
+              <span class="stat-etiket">Satır</span>
+              <span class="stat-deger" id="satirDeger">0</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Orta Sütun: Ana Oyun Tahtası -->
+      <div class="tahta-cerceve" id="tahtaCerceve">
+        <canvas id="oyunTuvali" width="300" height="600" aria-label="10x20 Tetris oyun tahtası"></canvas>
+
+        <div class="durum-katmani" id="durumKatmani" role="dialog" aria-live="polite">
+          <h2 class="katman-baslik" id="katmanBaslik">NEON TETRİS</h2>
+          <p class="katman-aciklama" id="katmanAciklama">
+            Blokları yerleştir, tam satırları temizle ve en yüksek skora ulaş.
+          </p>
+          <div class="ozet-kutu" id="ozetKutu" style="display: none;">
+            <div class="ozet-satir">
+              <span>Final Skoru</span>
+              <strong id="ozetSkor">0</strong>
+            </div>
+            <div class="ozet-satir">
+              <span>En Yüksek</span>
+              <strong id="ozetRekor">0</strong>
+            </div>
+            <div class="ozet-satir">
+              <span>Temizlenen Satır</span>
+              <strong id="ozetSatir">0</strong>
+            </div>
+            <div class="ozet-satir">
+              <span>Ulaşılan Seviye</span>
+              <strong id="ozetSeviye">1</strong>
+            </div>
+          </div>
+          <button type="button" class="ana-cta" id="btnAnaEylem">Oyunu Başlat</button>
+        </div>
+      </div>
+
+      <!-- Sağ Sütun: Sıradaki 3 Parça ve Klavye Rehberi -->
+      <aside class="yan-sutun sag">
+        <div class="panel">
+          <div class="panel-baslik">
+            <span>SIRADAKİ</span>
+            <span class="kisayol">3</span>
+          </div>
+          <div class="mini-tuval-kutu">
+            <canvas id="siradakiTuval" width="112" height="236"></canvas>
+          </div>
+        </div>
+
+        <div class="panel klavye-panel">
+          <div class="panel-baslik"><span>KONTROLLER</span></div>
+          <div class="klavye-rehber">
+            <div class="klavye-satir"><span>Taşı</span><span class="tus">← / →</span></div>
+            <div class="klavye-satir"><span>Döndür</span><span class="tus">↑ / X</span></div>
+            <div class="klavye-satir"><span>Ters Döndür</span><span class="tus">Z</span></div>
+            <div class="klavye-satir"><span>Hızlı İndir</span><span class="tus">↓</span></div>
+            <div class="klavye-satir"><span>Anında İndir</span><span class="tus">Boşluk</span></div>
+            <div class="klavye-satir"><span>Hold</span><span class="tus">C</span></div>
+            <div class="klavye-satir"><span>Duraklat</span><span class="tus">P</span></div>
+            <div class="klavye-satir"><span>Yeniden</span><span class="tus">R</span></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Dokunmatik ve Akıllı Tahta Kontrolleri -->
+    <section class="dokunmatik-panel" aria-label="Dokunmatik oyun kontrolleri">
+      <button type="button" class="kontrol-btn" data-eylem="sol" aria-label="Sola taşı">
+        <span class="simge">◀</span>
+        <span class="etiket">Sol</span>
+      </button>
+      <button type="button" class="kontrol-btn" data-eylem="sag" aria-label="Sağa taşı">
+        <span class="simge">▶</span>
+        <span class="etiket">Sağ</span>
+      </button>
+      <button type="button" class="kontrol-btn" data-eylem="tersDondur" aria-label="Saat yönü tersi döndür">
+        <span class="simge">↺</span>
+        <span class="etiket">Ters</span>
+      </button>
+      <button type="button" class="kontrol-btn" data-eylem="dondur" aria-label="Saat yönünde döndür">
+        <span class="simge">↻</span>
+        <span class="etiket">Döndür</span>
+      </button>
+      <button type="button" class="kontrol-btn" data-eylem="hizliIndir" aria-label="Hızlı indir">
+        <span class="simge">▼</span>
+        <span class="etiket">Hızlı İndir</span>
+      </button>
+      <button type="button" class="kontrol-btn vurgu-btn genis-mobil" data-eylem="anindaIndir" aria-label="Anında indir">
+        <span class="simge">⤓</span>
+        <span class="etiket">Anında İndir</span>
+      </button>
+      <button type="button" class="kontrol-btn hold-btn" data-eylem="hold" aria-label="Parçayı elde tut">
+        <span class="simge">⇄</span>
+        <span class="etiket">Hold</span>
+      </button>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+       * SABİTLER VE TETROMİNO TANIMLARI
+       * =================================================================== */
+      const SUTUN = 10;
+      const GORUNUR_SATIR = 20;
+      const TAMPON_SATIR = 2;
+      const TOPLAM_SATIR = GORUNUR_SATIR + TAMPON_SATIR;
+      const REKOR_ANAHTARI = "neon_tetris_en_yuksek_skor_v1";
+      const SES_ANAHTARI = "neon_tetris_ses_acik_v1";
+
+      const PARCA_TIPLERI = ["I", "J", "L", "O", "S", "T", "Z"];
+
+      const SEKILLER = {
+        I: [
+          [0, 0, 0, 0],
+          [1, 1, 1, 1],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0]
+        ],
+        J: [
+          [1, 0, 0],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        L: [
+          [0, 0, 1],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        O: [
+          [1, 1],
+          [1, 1]
+        ],
+        S: [
+          [0, 1, 1],
+          [1, 1, 0],
+          [0, 0, 0]
+        ],
+        T: [
+          [0, 1, 0],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        Z: [
+          [1, 1, 0],
+          [0, 1, 1],
+          [0, 0, 0]
+        ]
+      };
+
+      const RENKLER = {
+        I: { ana: "#00f0ff", acik: "#99faff", koyu: "#0284c7", parilti: "rgba(0, 240, 255, 0.45)" },
+        J: { ana: "#3b82f6", acik: "#93c5fd", koyu: "#1d4ed8", parilti: "rgba(59, 130, 246, 0.45)" },
+        L: { ana: "#ff9500", acik: "#fcd34d", koyu: "#c2410c", parilti: "rgba(255, 149, 0, 0.45)" },
+        O: { ana: "#facc15", acik: "#fef08a", koyu: "#ca8a04", parilti: "rgba(250, 204, 21, 0.45)" },
+        S: { ana: "#22c55e", acik: "#86efac", koyu: "#15803d", parilti: "rgba(34, 197, 94, 0.45)" },
+        T: { ana: "#c084fc", acik: "#e9d5ff", koyu: "#7e22ce", parilti: "rgba(192, 132, 252, 0.45)" },
+        Z: { ana: "#f43f5e", acik: "#fda4af", koyu: "#be123c", parilti: "rgba(244, 63, 94, 0.45)" }
+      };
+
+      const SATIR_PUANLARI = [0, 100, 300, 500, 800];
+
+      /* =====================================================================
+       * DOM REFERANSLARI
+       * =================================================================== */
+      const oyunTuvali = document.getElementById("oyunTuvali");
+      const ctx = oyunTuvali.getContext("2d");
+      const holdTuvali = document.getElementById("holdTuvali");
+      const holdCtx = holdTuvali.getContext("2d");
+      const siradakiTuval = document.getElementById("siradakiTuval");
+      const siradakiCtx = siradakiTuval.getContext("2d");
+
+      const tahtaCerceve = document.getElementById("tahtaCerceve");
+      const holdKutu = document.getElementById("holdKutu");
+      const skorEl = document.getElementById("skorDeger");
+      const rekorEl = document.getElementById("rekorDeger");
+      const seviyeEl = document.getElementById("seviyeDeger");
+      const satirEl = document.getElementById("satirDeger");
+
+      const durumKatmani = document.getElementById("durumKatmani");
+      const katmanBaslik = document.getElementById("katmanBaslik");
+      const katmanAciklama = document.getElementById("katmanAciklama");
+      const ozetKutu = document.getElementById("ozetKutu");
+      const ozetSkor = document.getElementById("ozetSkor");
+      const ozetRekor = document.getElementById("ozetRekor");
+      const ozetSatir = document.getElementById("ozetSatir");
+      const ozetSeviye = document.getElementById("ozetSeviye");
+      const btnAnaEylem = document.getElementById("btnAnaEylem");
+
+      const btnDuraklat = document.getElementById("btnDuraklat");
+      const btnYeniden = document.getElementById("btnYeniden");
+      const btnSes = document.getElementById("btnSes");
+
+      /* =====================================================================
+       * WEB AUDIO API SES SENTEZLEYİCİ
+       * =================================================================== */
+      class SesMotoru {
+        constructor() {
+          this.ctx = null;
+          this.acik = this.kayitliTercihiOku();
+        }
+
+        kayitliTercihiOku() {
+          try {
+            const kayit = localStorage.getItem(SES_ANAHTARI);
+            return kayit === null ? true : kayit === "1";
+          } catch {
+            return true;
+          }
+        }
+
+        baglamiHazirla() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        durumDegistir() {
+          this.acik = !this.acik;
+          try {
+            localStorage.setItem(SES_ANAHTARI, this.acik ? "1" : "0");
+          } catch {}
+          if (this.acik) {
+            this.baglamiHazirla();
+            this.cal("hold");
+          }
+          return this.acik;
+        }
+
+        notaCal(frekansBas, frekansBit, sure, tip, sesDuzeyi, gecikme = 0) {
+          if (!this.acik) return;
+          this.baglamiHazirla();
+          if (!this.ctx) return;
+
+          const simdi = this.ctx.currentTime + gecikme;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = tip;
+          osc.frequency.setValueAtTime(frekansBas, simdi);
+          if (frekansBit !== frekansBas) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, frekansBit), simdi + sure);
+          }
+
+          gain.gain.setValueAtTime(0.0001, simdi);
+          gain.gain.linearRampToValueAtTime(sesDuzeyi, simdi + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, simdi + sure);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(simdi);
+          osc.stop(simdi + sure + 0.015);
+        }
+
+        cal(efekt) {
+          if (!this.acik) return;
+          switch (efekt) {
+            case "hareket":
+              this.notaCal(250, 190, 0.04, "triangle", 0.06);
+              break;
+            case "dondur":
+              this.notaCal(360, 560, 0.06, "sine", 0.08);
+              break;
+            case "yumusak":
+              this.notaCal(170, 130, 0.03, "sine", 0.045);
+              break;
+            case "sert":
+              this.notaCal(150, 52, 0.1, "triangle", 0.14);
+              this.notaCal(420, 160, 0.05, "square", 0.035);
+              break;
+            case "sabitle":
+              this.notaCal(190, 110, 0.055, "triangle", 0.08);
+              break;
+            case "hold":
+              this.notaCal(440, 440, 0.05, "sine", 0.07, 0);
+              this.notaCal(660, 660, 0.07, "sine", 0.07, 0.045);
+              break;
+            case "satir":
+              this.notaCal(523.25, 523.25, 0.08, "triangle", 0.1, 0);
+              this.notaCal(659.25, 659.25, 0.09, "triangle", 0.1, 0.055);
+              this.notaCal(783.99, 783.99, 0.14, "sine", 0.11, 0.11);
+              break;
+            case "tetris":
+              this.notaCal(523.25, 523.25, 0.09, "sawtooth", 0.07, 0);
+              this.notaCal(659.25, 659.25, 0.09, "sawtooth", 0.07, 0.06);
+              this.notaCal(783.99, 783.99, 0.1, "sawtooth", 0.075, 0.12);
+              this.notaCal(1046.5, 1046.5, 0.24, "triangle", 0.13, 0.18);
+              break;
+            case "seviye":
+              this.notaCal(587.33, 587.33, 0.07, "sine", 0.09, 0);
+              this.notaCal(739.99, 739.99, 0.07, "sine", 0.09, 0.06);
+              this.notaCal(880.0, 880.0, 0.08, "sine", 0.09, 0.12);
+              this.notaCal(1174.66, 1174.66, 0.2, "triangle", 0.11, 0.18);
+              break;
+            case "bitti":
+              this.notaCal(392.0, 360.0, 0.14, "sawtooth", 0.08, 0);
+              this.notaCal(329.63, 300.0, 0.14, "sawtooth", 0.08, 0.14);
+              this.notaCal(261.63, 240.0, 0.16, "sawtooth", 0.08, 0.28);
+              this.notaCal(196.0, 145.0, 0.34, "triangle", 0.11, 0.44);
+              break;
+          }
+        }
+      }
+
+      const ses = new SesMotoru();
+
+      /* =====================================================================
+       * OYUN DURUMU
+       * =================================================================== */
+      let durum = "MENU"; // "MENU" | "OYNUYOR" | "DURAKLATILDI" | "BITTI"
+      let izgara = bosIzgaraOlustur();
+      let torbaKuyrugu = [];
+      let aktifParca = null;
+      let eldeTutulan = null;
+      let holdKullanildi = false;
+
+      let skor = 0;
+      let enYuksekSkor = enYuksekSkoruOku();
+      let satir = 0;
+      let seviye = 1;
+
+      let dususSayaci = 0;
+      let sonZaman = 0;
+      let hucreBoyutu = 30;
+
+      // Satır silme parlama efekti
+      let silinenSatirIndeksleri = [];
+      let parlamaSayaci = 0;
+      const PARLAMA_SURESI = 210; // ms
+
+      // Tuval üstü uçan puan / bildirim metinleri
+      let ucanMetinler = [];
+
+      // Klavye basılı tutma (DAS / ARR)
+      const basiliTuslar = new Set();
+      let yatayYon = 0;
+      let yatayBekleme = 0;
+      let yatayTekrar = 0;
+      let yumusakTekrar = 0;
+      const DAS_MS = 145;
+      const ARR_MS = 45;
+      const YUMUSAK_ARR_MS = 48;
+
+      /* =====================================================================
+       * YARDIMCI FONKSİYONLAR
+       * =================================================================== */
+      function bosIzgaraOlustur() {
+        return Array.from({ length: TOPLAM_SATIR }, () => Array(SUTUN).fill(null));
+      }
+
+      function enYuksekSkoruOku() {
+        try {
+          const deger = parseInt(localStorage.getItem(REKOR_ANAHTARI) || "0", 10);
+          return Number.isFinite(deger) && deger > 0 ? deger : 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function enYuksekSkoruKaydet(yeniSkor) {
+        if (yeniSkor > enYuksekSkor) {
+          enYuksekSkor = yeniSkor;
+          try {
+            localStorage.setItem(REKOR_ANAHTARI, String(enYuksekSkor));
+          } catch {}
+        }
+      }
+
+      function seviyeAraligi(svy) {
+        return Math.max(75, Math.round(950 * Math.pow(0.84, svy - 1)));
+      }
+
+      function matrisKopyala(m) {
+        return m.map((sat) => sat.slice());
+      }
+
+      function karistir7Torba() {
+        const torba = PARCA_TIPLERI.slice();
+        for (let i = torba.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [torba[i], torba[j]] = [torba[j], torba[i]];
+        }
+        return torba;
+      }
+
+      function kuyruguDoldur() {
+        while (torbaKuyrugu.length < 7) {
+          torbaKuyrugu.push(...karistir7Torba());
+        }
+      }
+
+      function parcaOlustur(tip) {
+        const matris = matrisKopyala(SEKILLER[tip]);
+        const parca = {
+          tip,
+          matris,
+          x: Math.floor((SUTUN - matris[0].length) / 2),
+          y: 0
+        };
+        // Üstteki 2 gizli tampon satırda doğur, boşsa görünür alanın tepesine indir
+        if (hareketGecerli(parca, 0, 1)) {
+          parca.y += 1;
+        }
+        if (tip !== "I" && hareketGecerli(parca, 0, 1)) {
+          parca.y += 1;
+        }
+        return parca;
+      }
+
+      function siradakiParcayiAl() {
+        kuyruguDoldur();
+        const tip = torbaKuyrugu.shift();
+        kuyruguDoldur();
+        return parcaOlustur(tip);
+      }
+
+      function matrisiDondur(matris, yon) {
+        const n = matris.length;
+        const yeni = Array.from({ length: n }, () => Array(n).fill(0));
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (yon === 1) {
+              yeni[c][n - 1 - r] = matris[r][c];
+            } else {
+              yeni[n - 1 - c][r] = matris[r][c];
+            }
+          }
+        }
+        return yeni;
+      }
+
+      function hareketGecerli(parca, dx = 0, dy = 0, ozelMatris = null) {
+        const matris = ozelMatris || parca.matris;
+        for (let r = 0; r < matris.length; r++) {
+          for (let c = 0; c < matris[r].length; c++) {
+            if (!matris[r][c]) continue;
+            const nx = parca.x + c + dx;
+            const ny = parca.y + r + dy;
+            if (nx < 0 || nx >= SUTUN || ny >= TOPLAM_SATIR) {
+              return false;
+            }
+            if (ny >= 0 && izgara[ny][nx] !== null) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      function hayaletKonum(parca) {
+        if (!parca) return null;
+        let dy = 0;
+        while (hareketGecerli(parca, 0, dy + 1)) {
+          dy++;
+        }
+        return {
+          tip: parca.tip,
+          matris: parca.matris,
+          x: parca.x,
+          y: parca.y + dy
+        };
+      }
+
+      function bildirimEkle(metin, renk = "#22d3ee") {
+        ucanMetinler.push({
+          metin,
+          renk,
+          x: oyunTuvali.clientWidth / 2,
+          y: oyunTuvali.clientHeight * 0.42,
+          omur: 900,
+          toplamOmur: 900
+        });
+      }
+
+      /* =====================================================================
+       * OYUN AKIŞI VE MEKANİKLER
+       * =================================================================== */
+      function oyunuBaslat() {
+        ses.baglamiHazirla();
+        izgara = bosIzgaraOlustur();
+        torbaKuyrugu = [];
+        kuyruguDoldur();
+        skor = 0;
+        satir = 0;
+        seviye = 1;
+        eldeTutulan = null;
+        holdKullanildi = false;
+        dususSayaci = 0;
+        silinenSatirIndeksleri = [];
+        parlamaSayaci = 0;
+        ucanMetinler = [];
+
+        aktifParca = siradakiParcayiAl();
+        durum = "OYNUYOR";
+
+        arayuzuGuncelle();
+        durumKatmaniniGuncelle();
+        yanPanelleriCiz();
+      }
+
+      function duraklatVeyaDevam() {
+        if (durum === "OYNUYOR") {
+          durum = "DURAKLATILDI";
+          yatayYon = 0;
+          basiliTuslar.clear();
+          durumKatmaniniGuncelle();
+        } else if (durum === "DURAKLATILDI") {
+          durum = "OYNUYOR";
+          sonZaman = performance.now();
+          durumKatmaniniGuncelle();
+        }
+      }
+
+      function parcaTasi(dx) {
+        if (durum !== "OYNUYOR" || parlamaSayaci > 0 || !aktifParca) return false;
+        if (hareketGecerli(aktifParca, dx, 0)) {
+          aktifParca.x += dx;
+          ses.cal("hareket");
+          return true;
+        }
+        return false;
+      }
+
+      function parcaDondur(yon) {
+        if (durum !== "OYNUYOR" || parlamaSayaci > 0 || !aktifParca) return false;
+        if (aktifParca.tip === "O") {
+          ses.cal("dondur");
+          return true;
+        }
+
+        const donmus = matrisiDondur(aktifParca.matris, yon);
+        const tekmeListesi =
+          aktifParca.tip === "I"
+            ? [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1], [-1, -1], [1, -1], [0, -2]]
+            : [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [0, 1], [-2, 0], [2, 0]];
+
+        for (const [kx, ky] of tekmeListesi) {
+          if (hareketGecerli(aktifParca, kx, ky, donmus)) {
+            aktifParca.matris = donmus;
+            aktifParca.x += kx;
+            aktifParca.y += ky;
+            ses.cal("dondur");
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function yumusakIndir() {
+        if (durum !== "OYNUYOR" || parlamaSayaci > 0 || !aktifParca) return;
+        if (hareketGecerli(aktifParca, 0, 1)) {
+          aktifParca.y += 1;
+          skor += 1;
+          enYuksekSkoruKaydet(skor);
+          dususSayaci = 0;
+          ses.cal("yumusak");
+          arayuzuGuncelle();
+        } else {
+          parcayiSabitleVeDevamEt();
+        }
+      }
+
+      function anindaIndir() {
+        if (durum !== "OYNUYOR" || parlamaSayaci > 0 || !aktifParca) return;
+        let dusulen = 0;
+        while (hareketGecerli(aktifParca, 0, 1)) {
+          aktifParca.y += 1;
+          dusulen++;
+        }
+        if (dusulen > 0) {
+          skor += dusulen * 2;
+          enYuksekSkoruKaydet(skor);
+        }
+        ses.cal("sert");
+        tahtaCerceve.classList.add("sars");
+        window.setTimeout(() => tahtaCerceve.classList.remove("sars"), 85);
+        parcayiSabitleVeDevamEt();
+      }
+
+      function holdYap() {
+        if (durum !== "OYNUYOR" || parlamaSayaci > 0 || !aktifParca || holdKullanildi) return;
+        const mevcutTip = aktifParca.tip;
+        if (eldeTutulan === null) {
+          eldeTutulan = mevcutTip;
+          aktifParca = siradakiParcayiAl();
+        } else {
+          const onceki = eldeTutulan;
+          eldeTutulan = mevcutTip;
+          aktifParca = parcaOlustur(onceki);
+        }
+        holdKullanildi = true;
+        dususSayaci = 0;
+        ses.cal("hold");
+
+        if (!hareketGecerli(aktifParca, 0, 0)) {
+          oyunuBitir();
+        }
+        yanPanelleriCiz();
+      }
+
+      function izgarayaSabitle(parca) {
+        const m = parca.matris;
+        for (let r = 0; r < m.length; r++) {
+          for (let c = 0; c < m[r].length; c++) {
+            if (!m[r][c]) continue;
+            const gy = parca.y + r;
+            const gx = parca.x + c;
+            if (gy >= 0 && gy < TOPLAM_SATIR && gx >= 0 && gx < SUTUN) {
+              izgara[gy][gx] = parca.tip;
+            }
+          }
+        }
+      }
+
+      function doluSatirlariBul() {
+        const dolu = [];
+        for (let r = 0; r < TOPLAM_SATIR; r++) {
+          if (izgara[r].every((hucre) => hucre !== null)) {
+            dolu.push(r);
+          }
+        }
+        return dolu;
+      }
+
+      function parcayiSabitleVeDevamEt() {
+        izgarayaSabitle(aktifParca);
+        dususSayaci = 0;
+
+        const doluSatirlar = doluSatirlariBul();
+        if (doluSatirlar.length > 0) {
+          silinenSatirIndeksleri = doluSatirlar;
+          parlamaSayaci = PARLAMA_SURESI;
+          aktifParca = null;
+          ses.cal(doluSatirlar.length === 4 ? "tetris" : "satir");
+        } else {
+          ses.cal("sabitle");
+          sonrakiParcayaGec();
+        }
+        arayuzuGuncelle();
+      }
+
+      function doluSatirlariTemizle() {
+        const silinenAdet = silinenSatirIndeksleri.length;
+        if (silinenAdet === 0) return;
+
+        const kalanIzgara = izgara.filter((_, idx) => !silinenSatirIndeksleri.includes(idx));
+        while (kalanIzgara.length < TOPLAM_SATIR) {
+          kalanIzgara.unshift(Array(SUTUN).fill(null));
+        }
+        izgara = kalanIzgara;
+        silinenSatirIndeksleri = [];
+
+        skorVeSeviyeGuncelle(silinenAdet);
+        sonrakiParcayaGec();
+      }
+
+      function skorVeSeviyeGuncelle(silinenAdet) {
+        const kazanilan = (SATIR_PUANLARI[silinenAdet] || 0) * seviye;
+        skor += kazanilan;
+        satir += silinenAdet;
+        enYuksekSkoruKaydet(skor);
+
+        const etiketler = ["", "TEK SATIR", "ÇİFT SATIR", "ÜÇLÜ!", "TETRİS!"];
+        const renk = silinenAdet === 4 ? "#fbbf24" : "#22d3ee";
+        bildirimEkle(`+${kazanilan} ${etiketler[silinenAdet]}`, renk);
+
+        const yeniSeviye = Math.floor(satir / 10) + 1;
+        if (yeniSeviye > seviye) {
+          seviye = yeniSeviye;
+          ses.cal("seviye");
+          bildirimEkle(`SEVİYE ${seviye}`, "#c084fc");
+        }
+        arayuzuGuncelle();
+      }
+
+      function sonrakiParcayaGec() {
+        aktifParca = siradakiParcayiAl();
+        holdKullanildi = false;
+        yanPanelleriCiz();
+
+        if (!hareketGecerli(aktifParca, 0, 0)) {
+          oyunuBitir();
+        }
+      }
+
+      function oyunuBitir() {
+        enYuksekSkoruKaydet(skor);
+        durum = "BITTI";
+        yatayYon = 0;
+        basiliTuslar.clear();
+        ses.cal("bitti");
+        arayuzuGuncelle();
+        durumKatmaniniGuncelle();
+      }
+
+      /* =====================================================================
+       * ARAYÜZ GÜNCELLEME
+       * =================================================================== */
+      function arayuzuGuncelle() {
+        skorEl.textContent = skor.toLocaleString("tr-TR");
+        rekorEl.textContent = enYuksekSkor.toLocaleString("tr-TR");
+        seviyeEl.textContent = String(seviye);
+        satirEl.textContent = String(satir);
+        holdKutu.classList.toggle("kilitli", holdKullanildi);
+        btnDuraklat.textContent = durum === "DURAKLATILDI" ? "Devam Et (P)" : "Duraklat (P)";
+      }
+
+      function sesDugmesiniGuncelle() {
+        btnSes.textContent = ses.acik ? "Ses: Açık" : "Ses: Kapalı";
+        btnSes.classList.toggle("aktif", ses.acik);
+        btnSes.setAttribute("aria-pressed", String(ses.acik));
+      }
+
+      function durumKatmaniniGuncelle() {
+        if (durum === "OYNUYOR") {
+          durumKatmani.classList.add("gizli");
+          return;
+        }
+
+        durumKatmani.classList.remove("gizli");
+        katmanBaslik.classList.toggle("bitti", durum === "BITTI");
+
+        if (durum === "MENU") {
+          katmanBaslik.textContent = "NEON TETRİS";
+          katmanAciklama.textContent = "Blokları yerleştir, satırları temizle ve kendi rekorunu kır.";
+          ozetKutu.style.display = "none";
+          btnAnaEylem.textContent = "Oyunu Başlat";
+        } else if (durum === "DURAKLATILDI") {
+          katmanBaslik.textContent = "DURAKLATILDI";
+          katmanAciklama.textContent = "Devam etmek için P tuşuna veya aşağıdaki düğmeye bas.";
+          ozetKutu.style.display = "none";
+          btnAnaEylem.textContent = "Devam Et";
+        } else if (durum === "BITTI") {
+          katmanBaslik.textContent = "OYUN BİTTİ";
+          katmanAciklama.textContent =
+            skor > 0 && skor >= enYuksekSkor
+              ? "Tebrikler! Yeni en yüksek skora ulaştın."
+              : "Tekrar dene ve daha yüksek bir seviyeye çık.";
+          ozetSkor.textContent = skor.toLocaleString("tr-TR");
+          ozetRekor.textContent = enYuksekSkor.toLocaleString("tr-TR");
+          ozetSatir.textContent = String(satir);
+          ozetSeviye.textContent = String(seviye);
+          ozetKutu.style.display = "flex";
+          btnAnaEylem.textContent = "Tekrar Oyna";
+        }
+      }
+
+      /* =====================================================================
+       * TUVAL BOYUTLANDIRMA VE ÇİZİM
+       * =================================================================== */
+      function tuvalleriBoyutlandir() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const ekranGenislik = window.innerWidth;
+        const ekranYukseklik = window.innerHeight;
+
+        const dikeyBosluk = ekranGenislik <= 760 ? 255 : 190;
+        const uygunYukseklik = Math.max(320, Math.min(620, ekranYukseklik - dikeyBosluk));
+        const uygunGenislik = ekranGenislik <= 500 ? ekranGenislik - 42 : ekranGenislik <= 760 ? ekranGenislik - 230 : 320;
+
+        hucreBoyutu = Math.max(16, Math.min(30, Math.floor(Math.min(uygunYukseklik / GORUNUR_SATIR, uygunGenislik / SUTUN))));
+
+        const cssGenislik = hucreBoyutu * SUTUN;
+        const cssYukseklik = hucreBoyutu * GORUNUR_SATIR;
+
+        oyunTuvali.style.width = `${cssGenislik}px`;
+        oyunTuvali.style.height = `${cssYukseklik}px`;
+        oyunTuvali.width = Math.round(cssGenislik * dpr);
+        oyunTuvali.height = Math.round(cssYukseklik * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        miniTuvalAyarla(holdTuvali, holdCtx, 112, 80, dpr);
+        miniTuvalAyarla(siradakiTuval, siradakiCtx, 112, 236, dpr);
+
+        yanPanelleriCiz();
+      }
+
+      function miniTuvalAyarla(tuval, c, g, y, dpr) {
+        tuval.style.width = `${g}px`;
+        tuval.style.height = `${y}px`;
+        tuval.width = Math.round(g * dpr);
+        tuval.height = Math.round(y * dpr);
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function blokCiz(hedefCtx, x, y, boyut, tip, hayalet = false) {
+        const renk = RENKLER[tip];
+        const bosluk = Math.max(1, Math.floor(boyut * 0.06));
+        const bx = x + bosluk;
+        const by = y + bosluk;
+        const bw = boyut - bosluk * 2;
+        const bh = boyut - bosluk * 2;
+
+        if (hayalet) {
+          hedefCtx.save();
+          hedefCtx.fillStyle = renk.ana;
+          hedefCtx.globalAlpha = 0.16;
+          hedefCtx.fillRect(bx, by, bw, bh);
+          hedefCtx.globalAlpha = 0.65;
+          hedefCtx.strokeStyle = renk.acik;
+          hedefCtx.lineWidth = 1.5;
+          hedefCtx.strokeRect(bx + 0.75, by + 0.75, bw - 1.5, bh - 1.5);
+          hedefCtx.restore();
+          return;
+        }
+
+        hedefCtx.save();
+        hedefCtx.fillStyle = renk.ana;
+        hedefCtx.fillRect(bx, by, bw, bh);
+
+        // Üst ve sol neon parlak kenar
+        const egim = Math.max(2, Math.floor(boyut * 0.16));
+        hedefCtx.fillStyle = renk.acik;
+        hedefCtx.globalAlpha = 0.55;
+        hedefCtx.fillRect(bx, by, bw, egim);
+        hedefCtx.fillRect(bx, by, egim, bh);
+
+        // Alt ve sağ derinlik gölgesi
+        hedefCtx.fillStyle = renk.koyu;
+        hedefCtx.globalAlpha = 0.75;
+        hedefCtx.fillRect(bx, by + bh - egim, bw, egim);
+        hedefCtx.fillRect(bx + bw - egim, by, egim, bh);
+
+        // İç parlama noktası
+        hedefCtx.globalAlpha = 0.2;
+        hedefCtx.fillStyle = "#ffffff";
+        hedefCtx.fillRect(bx + egim, by + egim, bw - egim * 2, Math.max(2, (bh - egim * 2) * 0.35));
+        hedefCtx.restore();
+      }
+
+      function miniParcaCiz(hedefCtx, tip, merkezX, merkezY, olcek) {
+        if (!tip) return;
+        const m = SEKILLER[tip];
+        let minC = 4, maxC = -1, minR = 4, maxR = -1;
+        for (let r = 0; r < m.length; r++) {
+          for (let c = 0; c < m[r].length; c++) {
+            if (m[r][c]) {
+              if (c < minC) minC = c;
+              if (c > maxC) maxC = c;
+              if (r < minR) minR = r;
+              if (r > maxR) maxR = r;
+            }
+          }
+        }
+        const genislik = (maxC - minC + 1) * olcek;
+        const yukseklik = (maxR - minR + 1) * olcek;
+        const basX = merkezX - genislik / 2;
+        const basY = merkezY - yukseklik / 2;
+
+        for (let r = minR; r <= maxR; r++) {
+          for (let c = minC; c <= maxC; c++) {
+            if (m[r][c]) {
+              blokCiz(hedefCtx, basX + (c - minC) * olcek, basY + (r - minR) * olcek, olcek, tip, false);
+            }
+          }
+        }
+      }
+
+      function yanPanelleriCiz() {
+        // Hold tuvali
+        holdCtx.clearRect(0, 0, 112, 80);
+        if (eldeTutulan) {
+          miniParcaCiz(holdCtx, eldeTutulan, 56, 40, 20);
+        }
+
+        // Sıradaki 3 parça tuvali
+        siradakiCtx.clearRect(0, 0, 112, 236);
+        const onizleme = torbaKuyrugu.slice(0, 3);
+        const merkezler = [42, 118, 194];
+        for (let i = 0; i < onizleme.length; i++) {
+          miniParcaCiz(siradakiCtx, onizleme[i], 56, merkezler[i], i === 0 ? 20 : 18);
+          if (i < 2) {
+            siradakiCtx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+            siradakiCtx.lineWidth = 1;
+            siradakiCtx.beginPath();
+            siradakiCtx.moveTo(14, merkezler[i] + 38);
+            siradakiCtx.lineTo(98, merkezler[i] + 38);
+            siradakiCtx.stroke();
+          }
+        }
+      }
+
+      function ekraniCiz() {
+        const w = SUTUN * hucreBoyutu;
+        const h = GORUNUR_SATIR * hucreBoyutu;
+
+        // Koyu ızgara arka planı
+        ctx.fillStyle = "#050914";
+        ctx.fillRect(0, 0, w, h);
+
+        // İnce neon ızgara çizgileri
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 1; x < SUTUN; x++) {
+          const px = x * hucreBoyutu + 0.5;
+          ctx.moveTo(px, 0);
+          ctx.lineTo(px, h);
+        }
+        for (let y = 1; y < GORUNUR_SATIR; y++) {
+          const py = y * hucreBoyutu + 0.5;
+          ctx.moveTo(0, py);
+          ctx.lineTo(w, py);
+        }
+        ctx.stroke();
+
+        // Sabitlenmiş bloklar
+        for (let r = TAMPON_SATIR; r < TOPLAM_SATIR; r++) {
+          const gorunurY = (r - TAMPON_SATIR) * hucreBoyutu;
+          for (let c = 0; c < SUTUN; c++) {
+            const tip = izgara[r][c];
+            if (tip) {
+              blokCiz(ctx, c * hucreBoyutu, gorunurY, hucreBoyutu, tip, false);
+            }
+          }
+        }
+
+        // Hayalet parça ve aktif parça
+        if (aktifParca) {
+          const hayalet = hayaletKonum(aktifParca);
+          if (hayalet && hayalet.y !== aktifParca.y) {
+            parcaMatrisiCiz(hayalet, true);
+          }
+          parcaMatrisiCiz(aktifParca, false);
+        }
+
+        // Satır silinme parlama efekti
+        if (parlamaSayaci > 0 && silinenSatirIndeksleri.length > 0) {
+          const oran = parlamaSayaci / PARLAMA_SURESI;
+          const nabiz = 0.55 + 0.45 * Math.sin(oran * Math.PI * 3);
+          ctx.save();
+          for (const satirIdx of silinenSatirIndeksleri) {
+            if (satirIdx < TAMPON_SATIR) continue;
+            const y = (satirIdx - TAMPON_SATIR) * hucreBoyutu;
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * nabiz})`;
+            ctx.fillRect(0, y, w, hucreBoyutu);
+            ctx.fillStyle = `rgba(34, 211, 238, ${0.5 * oran})`;
+            ctx.fillRect(0, y - 2, w, hucreBoyutu + 4);
+          }
+          ctx.restore();
+        }
+
+        // Uçan puan bildirimleri
+        if (ucanMetinler.length > 0) {
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.font = `800 ${Math.max(14, Math.round(hucreBoyutu * 0.62))}px system-ui, sans-serif`;
+          for (const u of ucanMetinler) {
+            const oran = u.omur / u.toplamOmur;
+            ctx.globalAlpha = Math.min(1, oran * 1.4);
+            ctx.shadowColor = u.renk;
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = u.renk;
+            ctx.fillText(u.metin, u.x, u.y);
+          }
+          ctx.restore();
+        }
+      }
+
+      function parcaMatrisiCiz(parca, hayalet) {
+        const m = parca.matris;
+        for (let r = 0; r < m.length; r++) {
+          for (let c = 0; c < m[r].length; c++) {
+            if (!m[r][c]) continue;
+            const gy = parca.y + r;
+            if (gy < TAMPON_SATIR) continue;
+            const gx = parca.x + c;
+            blokCiz(ctx, gx * hucreBoyutu, (gy - TAMPON_SATIR) * hucreBoyutu, hucreBoyutu, parca.tip, hayalet);
+          }
+        }
+      }
+
+      /* =====================================================================
+       * ANA OYUN DÖNGÜSÜ (requestAnimationFrame + deltaTime)
+       * =================================================================== */
+      function oyunDongusu(zaman) {
+        if (!sonZaman) sonZaman = zaman;
+        const deltaTime = Math.min(100, zaman - sonZaman);
+        sonZaman = zaman;
+
+        if (durum === "OYNUYOR") {
+          // Klavye tekrar (DAS / ARR)
+          if (yatayYon !== 0 && parlamaSayaci <= 0) {
+            yatayBekleme += deltaTime;
+            if (yatayBekleme >= DAS_MS) {
+              yatayTekrar += deltaTime;
+              while (yatayTekrar >= ARR_MS) {
+                yatayTekrar -= ARR_MS;
+                parcaTasi(yatayYon);
+              }
+            }
+          }
+
+          if (basiliTuslar.has("ArrowDown") && parlamaSayaci <= 0) {
+            yumusakTekrar += deltaTime;
+            while (yumusakTekrar >= YUMUSAK_ARR_MS) {
+              yumusakTekrar -= YUMUSAK_ARR_MS;
+              yumusakIndir();
+            }
+          }
+
+          // Satır parlama sayacı veya normal yerçekimi
+          if (parlamaSayaci > 0) {
+            parlamaSayaci -= deltaTime;
+            if (parlamaSayaci <= 0) {
+              parlamaSayaci = 0;
+              doluSatirlariTemizle();
+            }
+          } else {
+            dususSayaci += deltaTime;
+            const aralik = seviyeAraligi(seviye);
+            if (dususSayaci >= aralik) {
+              dususSayaci -= aralik;
+              if (aktifParca && hareketGecerli(aktifParca, 0, 1)) {
+                aktifParca.y += 1;
+              } else if (aktifParca) {
+                parcayiSabitleVeDevamEt();
+              }
+            }
+          }
+
+          // Uçan metinleri güncelle
+          for (let i = ucanMetinler.length - 1; i >= 0; i--) {
+            ucanMetinler[i].omur -= deltaTime;
+            ucanMetinler[i].y -= deltaTime * 0.045;
+            if (ucanMetinler[i].omur <= 0) {
+              ucanMetinler.splice(i, 1);
+            }
+          }
+        }
+
+        ekraniCiz();
+        requestAnimationFrame(oyunDongusu);
+      }
+
+      /* =====================================================================
+       * KLAVYE GİRDİLERİ
+       * =================================================================== */
+      window.addEventListener("keydown", (e) => {
+        const kod = e.code;
+        const engellenecek = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"];
+        if (engellenecek.includes(kod)) {
+          e.preventDefault();
+        }
+
+        if (e.repeat) return;
+
+        if (kod === "KeyP" || kod === "Escape") {
+          if (durum === "OYNUYOR" || durum === "DURAKLATILDI") {
+            duraklatVeyaDevam();
+          }
+          return;
+        }
+
+        if (kod === "KeyR") {
+          oyunuBaslat();
+          return;
+        }
+
+        if (kod === "Enter" && (durum === "MENU" || durum === "BITTI")) {
+          oyunuBaslat();
+          return;
+        }
+
+        if (durum !== "OYNUYOR") return;
+
+        switch (kod) {
+          case "ArrowLeft":
+            basiliTuslar.add("ArrowLeft");
+            yatayYon = -1;
+            yatayBekleme = 0;
+            yatayTekrar = 0;
+            parcaTasi(-1);
+            break;
+          case "ArrowRight":
+            basiliTuslar.add("ArrowRight");
+            yatayYon = 1;
+            yatayBekleme = 0;
+            yatayTekrar = 0;
+            parcaTasi(1);
+            break;
+          case "ArrowUp":
+          case "KeyX":
+            parcaDondur(1);
+            break;
+          case "KeyZ":
+            parcaDondur(-1);
+            break;
+          case "ArrowDown":
+            basiliTuslar.add("ArrowDown");
+            yumusakTekrar = 0;
+            yumusakIndir();
+            break;
+          case "Space":
+            anindaIndir();
+            break;
+          case "KeyC":
+          case "ShiftLeft":
+          case "ShiftRight":
+            holdYap();
+            break;
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const kod = e.code;
+        basiliTuslar.delete(kod);
+        if (kod === "ArrowLeft" || kod === "ArrowRight") {
+          if (basiliTuslar.has("ArrowLeft")) {
+            yatayYon = -1;
+            yatayBekleme = 0;
+            yatayTekrar = 0;
+          } else if (basiliTuslar.has("ArrowRight")) {
+            yatayYon = 1;
+            yatayBekleme = 0;
+            yatayTekrar = 0;
+          } else {
+            yatayYon = 0;
+          }
+        }
+      });
+
+      window.addEventListener("blur", () => {
+        basiliTuslar.clear();
+        yatayYon = 0;
+      });
+
+      /* =====================================================================
+       * DOKUNMATİK VE AKILLI TAHTA DÜĞMELERİ (GECİKMESİZ POINTER OLAYLARI)
+       * =================================================================== */
+      const dokunmatikZamanlayicilar = new Map();
+
+      function dokunmatikEylemiCalistir(eylem) {
+        if (durum === "MENU") {
+          oyunuBaslat();
+          return;
+        }
+        if (durum !== "OYNUYOR") return;
+
+        switch (eylem) {
+          case "sol":
+            parcaTasi(-1);
+            break;
+          case "sag":
+            parcaTasi(1);
+            break;
+          case "dondur":
+            parcaDondur(1);
+            break;
+          case "tersDondur":
+            parcaDondur(-1);
+            break;
+          case "hizliIndir":
+            yumusakIndir();
+            break;
+          case "anindaIndir":
+            anindaIndir();
+            break;
+          case "hold":
+            holdYap();
+            break;
+        }
+      }
+
+      function tekrarDurdur(buton) {
+        buton.classList.remove("basili");
+        const kayit = dokunmatikZamanlayicilar.get(buton);
+        if (kayit) {
+          clearTimeout(kayit.bekleme);
+          clearInterval(kayit.tekrar);
+          dokunmatikZamanlayicilar.delete(buton);
+        }
+      }
+
+      document.querySelectorAll(".kontrol-btn").forEach((buton) => {
+        const eylem = buton.dataset.eylem;
+        const tekrarlanabilir = eylem === "sol" || eylem === "sag" || eylem === "hizliIndir";
+
+        buton.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          ses.baglamiHazirla();
+          buton.classList.add("basili");
+          dokunmatikEylemiCalistir(eylem);
+
+          if (tekrarlanabilir) {
+            const bekleme = window.setTimeout(() => {
+              const tekrar = window.setInterval(() => {
+                dokunmatikEylemiCalistir(eylem);
+              }, eylem === "hizliIndir" ? 55 : 65);
+              dokunmatikZamanlayicilar.set(buton, { bekleme, tekrar });
+            }, 170);
+            dokunmatikZamanlayicilar.set(buton, { bekleme, tekrar: null });
+          }
+        });
+
+        ["pointerup", "pointerleave", "pointercancel"].forEach((olay) => {
+          buton.addEventListener(olay, () => tekrarDurdur(buton));
+        });
+      });
+
+      /* =====================================================================
+       * ÜST ARAÇ DÜĞMELERİ
+       * =================================================================== */
+      btnAnaEylem.addEventListener("click", () => {
+        if (durum === "DURAKLATILDI") {
+          duraklatVeyaDevam();
+        } else {
+          oyunuBaslat();
+        }
+        btnAnaEylem.blur();
+      });
+
+      btnDuraklat.addEventListener("click", () => {
+        if (durum === "OYNUYOR" || durum === "DURAKLATILDI") {
+          duraklatVeyaDevam();
+        }
+        btnDuraklat.blur();
+      });
+
+      btnYeniden.addEventListener("click", () => {
+        oyunuBaslat();
+        btnYeniden.blur();
+      });
+
+      btnSes.addEventListener("click", () => {
+        ses.durumDegistir();
+        sesDugmesiniGuncelle();
+        btnSes.blur();
+      });
+
+      window.addEventListener("resize", tuvalleriBoyutlandir);
+
+      /* =====================================================================
+       * İLK KURULUM
+       * =================================================================== */
+      kuyruguDoldur();
+      sesDugmesiniGuncelle();
+      arayuzuGuncelle();
+      durumKatmaniniGuncelle();
+      tuvalleriBoyutlandir();
+      requestAnimationFrame(oyunDongusu);
+    })();
+  </script>
+</body>
+</html>

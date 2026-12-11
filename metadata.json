@@ -1,0 +1,6 @@
+{
+  "name": "Neon Tetris",
+  "description": "Hiçbir harici kütüphane kullanmadan, tek bir HTML dosyasında çalışan HTML5 Canvas ve Web Audio API tabanlı Türkçe Tetris oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
